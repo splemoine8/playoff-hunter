@@ -321,27 +321,36 @@
     const rec = (t) =>
       t.ties > 0 ? `${t.wins}-${t.losses}-${t.ties}` : `${t.wins}-${t.losses}`;
 
-    const slotHtml = (team, seed, { danger = false, byePill = false } = {}) => {
+    const teamSlot = (team, seed, danger = false) => {
       const isMine = String(state.myTeamId) === String(team.id);
       return `
-        <div class="bracket-slot ${isMine ? "is-my-team" : ""}">
-          <div class="bracket-slot-left">
-            <span class="seed-badge ${danger ? "danger" : ""}">#${seed}</span>
-            <span class="bracket-team-name">${escapeHtml(team.name)}</span>
+        <div class="b-slot ${isMine ? "is-my-team" : ""}">
+          <div class="b-team-stack">
+            <div class="b-avatar-row">
+              <div class="b-avatar-wrap">
+                ${renderAvatar(team, "matchup-avatar")}
+                <span class="b-seed-dot ${danger ? "danger" : ""}">${seed}</span>
+              </div>
+              <span class="b-team-rec">${rec(team)}</span>
+            </div>
+            <div class="b-team-name" title="${escapeHtml(team.name)}">${escapeHtml(team.name)}</div>
           </div>
-          ${
-            byePill
-              ? `<span class="bye-danger-pill">1st-Rd Bye</span>`
-              : `<span class="bracket-record">${rec(team)}</span>`
-          }
         </div>
       `;
     };
 
-    const tbdSlot = (label) => `
-      <div class="bracket-slot">
-        <div class="bracket-slot-left">
-          <span class="bracket-team-name tbd">${escapeHtml(label)}</span>
+    const byeSlot = () => `
+      <div class="b-slot is-bye">
+        <span class="b-bye-label">BYE</span>
+      </div>
+    `;
+
+    const tbdSlot = (subLabel) => `
+      <div class="b-slot">
+        <div class="b-tbd-circle" aria-hidden="true"></div>
+        <div class="b-tbd-text">
+          <div class="b-tbd-main">TBD</div>
+          <div class="b-tbd-sub">${escapeHtml(subLabel)}</div>
         </div>
       </div>
     `;
@@ -356,63 +365,82 @@
           <h3 class="sacko-bracket-title">Projected Losers Bracket (Seeds #${seedNum(0)}–#${seedNum(5)})</h3>
         </div>
         <div class="sacko-bracket-sub">
-          Losers advance toward the Sacko Bowl. Seeds #${seedNum(4)} &amp; #${seedNum(5)} get 1st-round byes straight into the Sacko Semifinals (1 loss away from the Sacko Bowl).
+          Losers advance right toward the Sacko Bowl. Seeds #${seedNum(4)} &amp; #${seedNum(5)} get 1st-round byes into the Semis.
         </div>
 
-        <div class="bracket-grid">
-          <!-- Round 1 -->
-          <div class="bracket-col">
-            <div class="bracket-round-label">Round 1 <span>(Week ${w15})</span></div>
-
-            <div class="bracket-match">
-              ${slotHtml(s7, seedNum(0))}
-              ${slotHtml(s10, seedNum(3))}
-              <div class="bracket-note">Winner is SAFE · Loser advances →</div>
+        <div class="bracket-scroll">
+          <div class="bracket-stage">
+            <div class="bracket-headers">
+              <div class="bracket-col-head">Round 1 <span>(Wk ${w15})</span></div>
+              <div></div>
+              <div class="bracket-col-head">Sacko Semis <span>(Wk ${w16})</span></div>
+              <div></div>
+              <div class="bracket-col-head">Sacko Bowl <span>(Wk ${w17})</span></div>
             </div>
 
-            <div class="bracket-match">
-              ${slotHtml(s8, seedNum(1))}
-              ${slotHtml(s9, seedNum(2))}
-              <div class="bracket-note">Winner is SAFE · Loser advances →</div>
-            </div>
+            <div class="bracket-canvas">
+              <!-- Orthogonal Rounded Bracket Connectors -->
+              <svg class="bracket-lines" viewBox="0 0 688 530" aria-hidden="true">
+                <g stroke="#3d4554" stroke-width="2" fill="none" stroke-linecap="round">
+                  <!-- R1 Top Pair -> Semi 1 -->
+                  <path d="M 200 59 H 214 Q 222 59 222 67 V 125" />
+                  <path d="M 200 191 H 214 Q 222 191 222 183 V 125" />
+                  <path d="M 222 125 H 244" />
 
-            <div class="bracket-match">
-              ${slotHtml(s11, seedNum(4), { danger: true, byePill: true })}
-              ${slotHtml(s12, seedNum(5), { danger: true, byePill: true })}
-              <div class="bracket-note">Auto-advance to Sacko Semis (Danger)</div>
-            </div>
-          </div>
+                  <!-- R1 Bottom Pair -> Semi 2 -->
+                  <path d="M 200 337 H 214 Q 222 337 222 345 V 403" />
+                  <path d="M 200 469 H 214 Q 222 469 222 461 V 403" />
+                  <path d="M 222 403 H 244" />
 
-          <!-- Round 2: Sacko Semis -->
-          <div class="bracket-col">
-            <div class="bracket-round-label">Sacko Semis <span>(Week ${w16})</span></div>
+                  <!-- Semis -> Sacko Bowl -->
+                  <path d="M 444 125 H 458 Q 466 125 466 133 V 264" />
+                  <path d="M 444 403 H 458 Q 466 403 466 395 V 264" />
+                  <path d="M 466 264 H 488" />
+                </g>
+              </svg>
 
-            <div class="bracket-match">
-              ${slotHtml(s12, seedNum(5), { danger: true })}
-              ${tbdSlot(`Loser of #${seedNum(0)} vs #${seedNum(3)}`)}
-              <div class="bracket-note">Winner is SAFE · Loser to Sacko Bowl →</div>
-            </div>
+              <!-- Round 1 (Week 15) -->
+              <div class="b-match" style="left:0; top:0;">
+                ${teamSlot(s12, seedNum(5), true)}
+                ${byeSlot()}
+              </div>
 
-            <div class="bracket-match">
-              ${slotHtml(s11, seedNum(4), { danger: true })}
-              ${tbdSlot(`Loser of #${seedNum(1)} vs #${seedNum(2)}`)}
-              <div class="bracket-note">Winner is SAFE · Loser to Sacko Bowl →</div>
-            </div>
-          </div>
+              <div class="b-match" style="left:0; top:132px;">
+                ${teamSlot(s9, seedNum(2))}
+                ${teamSlot(s8, seedNum(1))}
+              </div>
 
-          <!-- Round 3: Sacko Bowl -->
-          <div class="bracket-col">
-            <div class="bracket-round-label">Sacko Bowl <span>(Week ${w17})</span></div>
+              <div class="b-match" style="left:0; top:278px;">
+                ${teamSlot(s11, seedNum(4), true)}
+                ${byeSlot()}
+              </div>
 
-            <div class="bracket-match sacko-bowl">
-              ${tbdSlot("Loser of Sacko Semi 1")}
-              ${tbdSlot("Loser of Sacko Semi 2")}
-              <div class="bracket-note">Overall loser gets the punishment</div>
-            </div>
+              <div class="b-match" style="left:0; top:410px;">
+                ${teamSlot(s7, seedNum(0))}
+                ${teamSlot(s10, seedNum(3))}
+              </div>
 
-            <div class="sacko-crown-box">
-              <div class="sacko-crown-label">🎭 Overall Loser</div>
-              <div class="sacko-crown-text">The Phantom of the Sacko</div>
+              <!-- Round 2: Sacko Semis (Week 16) -->
+              <div class="b-match" style="left:244px; top:66px;">
+                ${teamSlot(s12, seedNum(5), true)}
+                ${tbdSlot("Loser Rd 1")}
+              </div>
+
+              <div class="b-match" style="left:244px; top:344px;">
+                ${teamSlot(s11, seedNum(4), true)}
+                ${tbdSlot("Loser Rd 1")}
+              </div>
+
+              <!-- Round 3: Sacko Bowl (Week 17) -->
+              <div class="b-match sacko-bowl" style="left:488px; top:205px;">
+                ${tbdSlot("Loser Rd 2")}
+                ${tbdSlot("Loser Rd 2")}
+              </div>
+
+              <div class="b-crown-tag" style="left:488px; top:336px;">
+                <div class="sacko-crown-label">🎭 Overall Loser</div>
+                <div class="sacko-crown-text">The Phantom of the Sacko</div>
+              </div>
             </div>
           </div>
         </div>
