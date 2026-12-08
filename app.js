@@ -26,7 +26,7 @@
     season: DEFAULT_SEASON,
     myTeamId: null,
     showMatchups: true,
-    mode: "playoff", // "playoff" | "bye"
+    mode: "playoff", // "playoff" | "bye" | "sacko"
     leagueData: null,
     loading: false,
   };
@@ -221,12 +221,13 @@
     `;
   }
 
-  function renderTeamCard(team, result, data) {
+  function renderTeamCard(team, result, data, customGoalLabel = null) {
     const isMyTeam = String(state.myTeamId) === String(team.id);
     const goalLabel =
-      state.mode === "bye"
+      customGoalLabel ||
+      (state.mode === "bye"
         ? "Clinches a 1st-round bye with"
-        : "Clinches a playoff berth with";
+        : "Clinches a playoff berth with");
 
     const rowsHtml = result.clauses
       .map((clause, idx) => {
@@ -290,9 +291,10 @@
     `;
   }
 
-  function renderCompactCard(team, statusType) {
+  function renderCompactCard(team, statusType, customPillText = null) {
     const isMyTeam = String(state.myTeamId) === String(team.id);
-    const pillText = statusType === "clinched" ? "Clinched" : "Eliminated";
+    const pillText =
+      customPillText || (statusType === "clinched" ? "Clinched" : "Eliminated");
     return `
       <div class="compact-card ${statusType} ${isMyTeam ? "is-my-team" : ""}">
         <div class="team-identity">
@@ -305,6 +307,284 @@
         <span class="status-pill ${statusType}">${pillText}</span>
       </div>
     `;
+  }
+
+  function renderSackoBracket(sortedTeams, data) {
+    const startIdx = data.playoffTeamCount;
+    const loserTeams = sortedTeams.slice(startIdx, startIdx + 6);
+    if (loserTeams.length < 6) {
+      return "";
+    }
+
+    const [s7, s8, s9, s10, s11, s12] = loserTeams;
+    const seedNum = (offset) => startIdx + offset + 1;
+    const rec = (t) =>
+      t.ties > 0 ? `${t.wins}-${t.losses}-${t.ties}` : `${t.wins}-${t.losses}`;
+
+    const slotHtml = (team, seed, { danger = false, byePill = false } = {}) => {
+      const isMine = String(state.myTeamId) === String(team.id);
+      return `
+        <div class="bracket-slot ${isMine ? "is-my-team" : ""}">
+          <div class="bracket-slot-left">
+            <span class="seed-badge ${danger ? "danger" : ""}">#${seed}</span>
+            <span class="bracket-team-name">${escapeHtml(team.name)}</span>
+          </div>
+          ${
+            byePill
+              ? `<span class="bye-danger-pill">1st-Rd Bye</span>`
+              : `<span class="bracket-record">${rec(team)}</span>`
+          }
+        </div>
+      `;
+    };
+
+    const tbdSlot = (label) => `
+      <div class="bracket-slot">
+        <div class="bracket-slot-left">
+          <span class="bracket-team-name tbd">${escapeHtml(label)}</span>
+        </div>
+      </div>
+    `;
+
+    const w15 = data.regularSeasonWeeks + 1;
+    const w16 = data.regularSeasonWeeks + 2;
+    const w17 = data.regularSeasonWeeks + 3;
+
+    return `
+      <section class="sacko-bracket-card">
+        <div class="sacko-bracket-header">
+          <h3 class="sacko-bracket-title">Projected Losers Bracket (Seeds #${seedNum(0)}–#${seedNum(5)})</h3>
+        </div>
+        <div class="sacko-bracket-sub">
+          Losers advance toward the Sacko Bowl. Seeds #${seedNum(4)} &amp; #${seedNum(5)} get 1st-round byes straight into the Sacko Semifinals (1 loss away from the Sacko Bowl).
+        </div>
+
+        <div class="bracket-grid">
+          <!-- Round 1 -->
+          <div class="bracket-col">
+            <div class="bracket-round-label">Round 1 <span>(Week ${w15})</span></div>
+
+            <div class="bracket-match">
+              ${slotHtml(s7, seedNum(0))}
+              ${slotHtml(s10, seedNum(3))}
+              <div class="bracket-note">Winner is SAFE · Loser advances →</div>
+            </div>
+
+            <div class="bracket-match">
+              ${slotHtml(s8, seedNum(1))}
+              ${slotHtml(s9, seedNum(2))}
+              <div class="bracket-note">Winner is SAFE · Loser advances →</div>
+            </div>
+
+            <div class="bracket-match">
+              ${slotHtml(s11, seedNum(4), { danger: true, byePill: true })}
+              ${slotHtml(s12, seedNum(5), { danger: true, byePill: true })}
+              <div class="bracket-note">Auto-advance to Sacko Semis (Danger)</div>
+            </div>
+          </div>
+
+          <!-- Round 2: Sacko Semis -->
+          <div class="bracket-col">
+            <div class="bracket-round-label">Sacko Semis <span>(Week ${w16})</span></div>
+
+            <div class="bracket-match">
+              ${slotHtml(s12, seedNum(5), { danger: true })}
+              ${tbdSlot(`Loser of #${seedNum(0)} vs #${seedNum(3)}`)}
+              <div class="bracket-note">Winner is SAFE · Loser to Sacko Bowl →</div>
+            </div>
+
+            <div class="bracket-match">
+              ${slotHtml(s11, seedNum(4), { danger: true })}
+              ${tbdSlot(`Loser of #${seedNum(1)} vs #${seedNum(2)}`)}
+              <div class="bracket-note">Winner is SAFE · Loser to Sacko Bowl →</div>
+            </div>
+          </div>
+
+          <!-- Round 3: Sacko Bowl -->
+          <div class="bracket-col">
+            <div class="bracket-round-label">Sacko Bowl <span>(Week ${w17})</span></div>
+
+            <div class="bracket-match sacko-bowl">
+              ${tbdSlot("Loser of Sacko Semi 1")}
+              ${tbdSlot("Loser of Sacko Semi 2")}
+              <div class="bracket-note">Overall loser gets the punishment</div>
+            </div>
+
+            <div class="sacko-crown-box">
+              <div class="sacko-crown-label">🎭 Overall Loser</div>
+              <div class="sacko-crown-text">The Phantom of the Sacko</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderSackoView(sortedTeams, data) {
+    const totalTeams = sortedTeams.length;
+    const safeFromByeK = Math.max(1, totalTeams - 2);
+
+    // Check selected team status for the thin banner
+    els.clinchedBanner.classList.remove("danger-banner");
+    if (state.myTeamId && data.teamsById[state.myTeamId]) {
+      const myTeam = data.teamsById[state.myTeamId];
+      const playoffRes = ClinchSolver.solveForTeam(
+        myTeam.id,
+        data.playoffTeamCount,
+        data.teamsById,
+        data.matchups
+      );
+      const recStr =
+        myTeam.ties > 0
+          ? `${myTeam.wins}-${myTeam.losses}-${myTeam.ties}`
+          : `${myTeam.wins}-${myTeam.losses}`;
+
+      if (playoffRes.status === "CLINCHED") {
+        els.clinchedBanner.innerHTML = `
+          <div class="clinched-banner-left">
+            <span class="clinch-icon" aria-hidden="true">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </span>
+            <span><span class="clinched-banner-team">${escapeHtml(myTeam.name)}</span> (${recStr}) clinched the playoffs and is SAFE from the Sacko!</span>
+          </div>
+          <span class="status-pill clinched">Safe</span>
+        `;
+        els.clinchedBanner.classList.remove("hidden");
+      } else if (playoffRes.status === "ELIMINATED") {
+        els.clinchedBanner.classList.add("danger-banner");
+        els.clinchedBanner.innerHTML = `
+          <div class="clinched-banner-left">
+            <span class="clinch-icon danger" aria-hidden="true">!</span>
+            <span><span class="clinched-banner-team">${escapeHtml(myTeam.name)}</span> (${recStr}) is locked into the Sacko Losers Bracket.</span>
+          </div>
+          <span class="status-pill danger">In Danger</span>
+        `;
+        els.clinchedBanner.classList.remove("hidden");
+      } else {
+        els.clinchedBanner.classList.add("hidden");
+        els.clinchedBanner.innerHTML = "";
+      }
+    } else {
+      els.clinchedBanner.classList.add("hidden");
+      els.clinchedBanner.innerHTML = "";
+    }
+
+    // 1. Punishment Callout Box
+    let html = `
+      <section class="punishment-callout" aria-label="Sacko Punishment">
+        <div class="punishment-header">
+          <div class="punishment-title-wrap">
+            <span class="punishment-icon" aria-hidden="true">🎭</span>
+            <h3 class="punishment-title">The Phantom of the Sacko</h3>
+          </div>
+          <span class="punishment-pill">Loser Bracket Punishment</span>
+        </div>
+        <p class="punishment-body">
+          Try out for a musical theater production dressed in the full outfit of one of the main characters, including makeup if appropriate. You must put in full effort, memorize the song or songs, and post it on Instagram. The audition must be at a location we can attend, and someone needs to film it. If you make it into the production, actually performing in the musical is optional.
+        </p>
+      </section>
+    `;
+
+    // 2. Projected Losers Bracket (Seeds 7-12)
+    html += renderSackoBracket(sortedTeams, data);
+
+    // 3. Week 14 Scenarios to Avoid the #11/#12 Sacko Bye
+    const avoidingByeContenders = [];
+    const lockedIntoSackoBye = [];
+
+    for (const team of sortedTeams) {
+      const res = ClinchSolver.solveForTeam(
+        team.id,
+        safeFromByeK,
+        data.teamsById,
+        data.matchups
+      );
+      if (res.status === "CONTENDING") {
+        avoidingByeContenders.push({ team, res });
+      } else if (res.status === "ELIMINATED") {
+        lockedIntoSackoBye.push({ team, res });
+      }
+    }
+
+    avoidingByeContenders.sort((a, b) => {
+      const aMine = String(a.team.id) === String(state.myTeamId) ? 0 : 1;
+      const bMine = String(b.team.id) === String(state.myTeamId) ? 0 : 1;
+      if (aMine !== bMine) return aMine - bMine;
+      if (b.team.wins !== a.team.wins) return b.team.wins - a.team.wins;
+      return b.team.pf - a.team.pf;
+    });
+
+    if (avoidingByeContenders.length > 0 || lockedIntoSackoBye.length > 0) {
+      html += `
+        <div class="sacko-section-heading">
+          <h3 class="sacko-section-title">Week ${data.targetWeek}: Avoid the #${totalTeams - 1}/#${totalTeams} Sacko Bye</h3>
+          <span class="sacko-section-hint">Finish Top ${safeFromByeK} to play Round 1</span>
+        </div>
+      `;
+    }
+
+    if (avoidingByeContenders.length > 0) {
+      html += `<div class="cards-stack">`;
+      html += avoidingByeContenders
+        .map(({ team, res }) =>
+          renderTeamCard(
+            team,
+            res,
+            data,
+            `Avoids a #${totalTeams - 1}/#${totalTeams} Sacko 1st-round bye with`
+          )
+        )
+        .join("");
+      html += `</div>`;
+    }
+
+    if (lockedIntoSackoBye.length > 0) {
+      html += `
+        <section class="status-section">
+          <h3 class="status-section-title">Locked Into Sacko 1st-Round Bye (${lockedIntoSackoBye.length})</h3>
+          <div class="compact-grid">
+            ${lockedIntoSackoBye
+              .map(({ team }) => renderCompactCard(team, "danger", "Sacko Bye"))
+              .join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    // 4. Safe Teams (Already Clinched Playoffs)
+    const safeTeams = sortedTeams.filter((team) => {
+      const r = ClinchSolver.solveForTeam(
+        team.id,
+        data.playoffTeamCount,
+        data.teamsById,
+        data.matchups
+      );
+      return r.status === "CLINCHED";
+    });
+
+    if (safeTeams.length > 0) {
+      html += `
+        <section class="status-section">
+          <h3 class="status-section-title">Safe from the Sacko — Clinched Playoffs (${safeTeams.length})</h3>
+          <div class="compact-grid">
+            ${safeTeams
+              .map((team) => renderCompactCard(team, "clinched", "Safe"))
+              .join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    els.mainContent.innerHTML = html;
+
+    // Bind "Set as mine" buttons
+    els.mainContent.querySelectorAll("[data-pin-team]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setMyTeam(btn.dataset.pinTeam);
+      });
+    });
   }
 
   function renderApp() {
@@ -331,12 +611,18 @@
     els.toolbarRow.style.display = "flex";
     els.matchupsToggle.setAttribute("aria-checked", String(state.showMatchups));
 
-    const targetK = state.mode === "bye" ? byeCount : data.playoffTeamCount;
-
     const sortedTeams = Object.values(data.teamsById).sort((a, b) => {
       if (b.wins !== a.wins) return b.wins - a.wins;
       return b.pf - a.pf;
     });
+
+    if (state.mode === "sacko") {
+      renderSackoView(sortedTeams, data);
+      return;
+    }
+
+    els.clinchedBanner.classList.remove("danger-banner");
+    const targetK = state.mode === "bye" ? byeCount : data.playoffTeamCount;
 
     const clinched = [];
     const contending = [];
@@ -510,6 +796,11 @@
     } else {
       url.searchParams.delete("team");
     }
+    if (state.mode !== "playoff") {
+      url.searchParams.set("tab", state.mode);
+    } else {
+      url.searchParams.delete("tab");
+    }
     window.history.replaceState({}, "", url.toString());
   }
 
@@ -664,6 +955,10 @@
     if (params.get("leagueId")) state.leagueId = params.get("leagueId").trim();
     if (params.get("season")) state.season = Number(params.get("season")) || DEFAULT_SEASON;
     if (params.get("team")) state.myTeamId = params.get("team").trim();
+    const tabParam = params.get("tab");
+    if (tabParam === "bye" || tabParam === "sacko" || tabParam === "playoff") {
+      state.mode = tabParam;
+    }
 
     // Events
     els.refreshBtn.addEventListener("click", loadLeague);
@@ -678,6 +973,7 @@
       const btn = e.target.closest(".tab-btn");
       if (!btn) return;
       state.mode = btn.dataset.mode;
+      syncUrlParams();
       renderApp();
     });
 

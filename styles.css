@@ -944,6 +944,291 @@ body {
   text-decoration: none;
 }
 
+/* Sacko Tracker Tab & Callout */
+.tab-btn-sacko.active {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.punishment-callout {
+  background: linear-gradient(135deg, rgba(153, 27, 27, 0.24), rgba(20, 23, 28, 0.96) 62%);
+  border: 1px solid rgba(239, 68, 68, 0.36);
+  border-left: 4px solid #ef4444;
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.punishment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.punishment-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.punishment-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.punishment-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+}
+
+.punishment-pill {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.punishment-body {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #e4e4e7;
+}
+
+/* Sacko Losers Bracket */
+.sacko-bracket-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.sacko-bracket-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.sacko-bracket-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.sacko-bracket-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.bracket-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.bracket-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bracket-round-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.bracket-round-label span {
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  margin-left: 4px;
+}
+
+.bracket-match {
+  background: var(--bg-matchup);
+  border: 1px solid #232833;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.bracket-match.sacko-bowl {
+  border-color: rgba(239, 68, 68, 0.48);
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.14);
+}
+
+.bracket-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.bracket-slot + .bracket-slot {
+  border-top: 1px solid #1e232d;
+}
+
+.bracket-slot.is-my-team {
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.bracket-slot-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.seed-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--text-secondary);
+  background: #1f242e;
+  border-radius: 5px;
+  padding: 2px 5px;
+  min-width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.seed-badge.danger {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+.bracket-team-name {
+  font-weight: 600;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bracket-team-name.tbd {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-style: italic;
+}
+
+.bracket-record {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bye-danger-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bracket-note {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid #1a1f28;
+}
+
+.sacko-crown-box {
+  margin-top: 2px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px dashed rgba(239, 68, 68, 0.45);
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.sacko-crown-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fca5a5;
+}
+
+.sacko-crown-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.sacko-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 18px 0 10px;
+}
+
+.sacko-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.sacko-section-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.status-pill.danger {
+  background: var(--red-soft);
+  color: #fca5a5;
+}
+
+.clinched-banner.danger-banner {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.16), rgba(239, 68, 68, 0.05));
+  border-color: rgba(239, 68, 68, 0.36);
+  color: #fee2e2;
+}
+
+.clinch-icon.danger {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+@media (max-width: 720px) {
+  .bracket-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Mobile tweaks */
 @media (max-width: 520px) {
   .app-container {
