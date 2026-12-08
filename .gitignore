@@ -1,0 +1,9 @@
+# Local-only private league build & credentials
+league-456352/
+.env
+.env.*
+
+# OS / editor noise
+.DS_Store
+__pycache__/
+*.pyc
