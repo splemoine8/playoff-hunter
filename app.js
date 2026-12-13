@@ -221,6 +221,49 @@
     `;
   }
 
+  function getProbColorStyle(prob) {
+    const p = Math.max(0, Math.min(1, Number.isFinite(prob) ? prob : 0));
+    const stops = [
+      { p: 0.0, h: 2, s: 86, l: 67 },    // Crimson red (lowest)
+      { p: 0.25, h: 26, s: 90, l: 62 },  // Orange
+      { p: 0.5, h: 45, s: 94, l: 58 },   // Gold / Amber
+      { p: 0.75, h: 112, s: 68, l: 58 }, // Bright green
+      { p: 1.0, h: 152, s: 72, l: 54 },  // Emerald green (highest)
+    ];
+
+    let lo = stops[0];
+    let hi = stops[stops.length - 1];
+    for (let i = 0; i < stops.length - 1; i++) {
+      if (p >= stops[i].p && p <= stops[i + 1].p) {
+        lo = stops[i];
+        hi = stops[i + 1];
+        break;
+      }
+    }
+
+    const t = hi.p === lo.p ? 0 : (p - lo.p) / (hi.p - lo.p);
+    const h = Math.round(lo.h + (hi.h - lo.h) * t);
+    const s = Math.round(lo.s + (hi.s - lo.s) * t);
+    const l = Math.round(lo.l + (hi.l - lo.l) * t);
+
+    return `color: hsl(${h}, ${s}%, ${l}%); background: hsla(${h}, ${s}%, 52%, 0.14); border-color: hsla(${h}, ${s}%, 52%, 0.34);`;
+  }
+
+  function formatScenarioProb(prob) {
+    if (typeof prob !== "number" || Number.isNaN(prob)) {
+      return { label: "—", style: "" };
+    }
+    const pct = prob * 100;
+    let label;
+    if (prob <= 0) label = "0%";
+    else if (prob >= 1) label = "100%";
+    else if (pct < 1) label = "<1%";
+    else if (pct > 99) label = ">99%";
+    else label = `${Math.round(pct)}%`;
+
+    return { label, style: getProbColorStyle(prob) };
+  }
+
   function renderTeamCard(team, result, data, customGoalLabel = null) {
     const isMyTeam = String(state.myTeamId) === String(team.id);
     const goalLabel =
@@ -235,11 +278,15 @@
         const textHtml = clause.conditions
           .map((c) => formatCondition(c, data.targetWeek))
           .join(`<span class="cond-plus">+</span>`);
+        const { label: probLabel, style: probStyle } = formatScenarioProb(clause.prob);
 
         return `
           <div class="scenario-row">
             <div class="scenario-text">${textHtml}</div>
-            ${!isLast ? `<span class="or-label">OR</span>` : ""}
+            <div class="scenario-meta">
+              <span class="scenario-prob" style="${probStyle}" title="Projected probability for this scenario">${probLabel}</span>
+              <span class="or-label${isLast ? " is-empty" : ""}">${!isLast ? "OR" : ""}</span>
+            </div>
           </div>
         `;
       })

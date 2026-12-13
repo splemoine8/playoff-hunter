@@ -7,26 +7,139 @@
 
 const ClinchSolver = (() => {
   /**
-   * Compute win probability for Team A vs Team B based on projected/live scores.
-   * Calibrated to match Sleeper's matchup probability bars.
+   * Unrounded win probability (0..1) for Team A vs Team B based on projected/live scores.
    */
-  function computeWinProb(matchup, side) {
+  function computeWinProbRaw(matchup, side) {
     const h = matchup.home;
     const a = matchup.away;
 
-    if (matchup.winner === "HOME") return side === "home" ? 100 : 0;
-    if (matchup.winner === "AWAY") return side === "away" ? 100 : 0;
+    if (matchup.winner === "HOME") return side === "home" ? 1 : 0;
+    if (matchup.winner === "AWAY") return side === "away" ? 1 : 0;
 
     const hProj = h.projected > 0 ? h.projected : h.live;
     const aProj = a.projected > 0 ? a.projected : a.live;
 
-    if (hProj === 0 && aProj === 0) return 50;
+    if (hProj === 0 && aProj === 0) return 0.5;
 
     const diff = side === "home" ? hProj - aProj : aProj - hProj;
-    // Logistic curve with scale ~25 closely matches Sleeper's pre-game probabilities
-    const prob = 1 / (1 + Math.exp(-diff / 25));
+    return 1 / (1 + Math.exp(-diff / 25));
+  }
+
+  /**
+   * Compute win probability for Team A vs Team B based on projected/live scores.
+   * Calibrated to match Sleeper's matchup probability bars.
+   */
+  function computeWinProb(matchup, side) {
+    if (matchup.winner === "HOME") return side === "home" ? 100 : 0;
+    if (matchup.winner === "AWAY") return side === "away" ? 100 : 0;
+
+    const prob = computeWinProbRaw(matchup, side);
     const pct = Math.round(prob * 100);
     return Math.max(1, Math.min(99, pct));
+  }
+
+  /**
+   * Helper to get a team's projected (or live) Week 14 score entry from matchups.
+   */
+  function getTeamMatchupSide(teamId, matchups) {
+    for (const m of matchups) {
+      if (m.home.teamId === teamId) return { matchup: m, entry: m.home };
+      if (m.away.teamId === teamId) return { matchup: m, entry: m.away };
+    }
+    return null;
+  }
+
+  function getProjectedScore(entry) {
+    if (!entry) return 0;
+    return entry.projected > 0 ? entry.projected : entry.live;
+  }
+
+  /**
+   * Estimate the probability (0..1) that a single prime-implicant clause occurs,
+   * using the same logistic score-difference model (scale = 25) as computeWinProb.
+   */
+  function computeClauseProb(clause, targetId, tMatchupId, tOppId, teamsById, matchups) {
+    const matchupsById = {};
+    for (const m of matchups) matchupsById[String(m.id)] = m;
+
+    const T = teamsById[targetId];
+    const tSide = getTeamMatchupSide(targetId, matchups);
+    const tProj = getProjectedScore(tSide ? tSide.entry : null);
+    const tLive = tSide ? tSide.entry.live : 0;
+    const tDecided = tSide ? tSide.matchup.winner !== "UNDECIDED" : false;
+
+    let prob = 1;
+
+    // 1. Matchup win/loss conditions (handling coupled target-vs-opponent PF bounds)
+    for (const mid of Object.keys(clause.m)) {
+      const m = matchupsById[String(mid)];
+      if (!m) continue;
+      const winnerId = clause.m[mid];
+
+      if (
+        tMatchupId !== null &&
+        String(mid) === String(tMatchupId) &&
+        tOppId !== null &&
+        clause.pSet.has(tOppId)
+      ) {
+        const oppEntry = m.home.teamId === tOppId ? m.home : m.away;
+        const oppProj = getProjectedScore(oppEntry);
+        const oppLive = oppEntry.live;
+        const mu = tProj - oppProj;
+
+        if (winnerId === targetId) {
+          // Win by needed+: D = targetScore - oppScore >= needed
+          const needed = Math.max(0, teamsById[tOppId].pf - T.pf + 0.01);
+          if (m.winner !== "UNDECIDED") {
+            prob *= tLive - oppLive >= needed ? 1 : 0;
+          } else {
+            prob *= 1 / (1 + Math.exp(-(mu - needed) / 25));
+          }
+        } else {
+          // Lose by less than lead: -lead < D < 0
+          const lead = T.pf - teamsById[tOppId].pf;
+          if (lead <= 0) {
+            prob = 0;
+          } else if (m.winner !== "UNDECIDED") {
+            prob *= tLive < oppLive && oppLive - tLive < lead ? 1 : 0;
+          } else {
+            const cdf0 = 1 / (1 + Math.exp(-(0 - mu) / 25));
+            const cdfNegLead = 1 / (1 + Math.exp(-(-lead - mu) / 25));
+            prob *= Math.max(0, cdf0 - cdfNegLead);
+          }
+        }
+      } else {
+        const side = m.home.teamId === winnerId ? "home" : "away";
+        prob *= computeWinProbRaw(m, side);
+      }
+    }
+
+    // 2. Remaining points-for tiebreaker conditions against other teams
+    for (const tid of clause.p) {
+      if (
+        tid === tOppId &&
+        tMatchupId !== null &&
+        String(tMatchupId) in clause.m
+      ) {
+        continue; // Already folded into target's matchup above
+      }
+      const rivalSide = getTeamMatchupSide(tid, matchups);
+      const rivalProj = getProjectedScore(rivalSide ? rivalSide.entry : null);
+      const rivalLive = rivalSide ? rivalSide.entry.live : 0;
+      const rivalDecided = rivalSide
+        ? rivalSide.matchup.winner !== "UNDECIDED"
+        : false;
+
+      const threshold = teamsById[tid].pf - T.pf; // Need targetScore - rivalScore > threshold
+      if (tDecided && rivalDecided) {
+        prob *= tLive - rivalLive > threshold ? 1 : 0;
+      } else {
+        const mu = tProj - rivalProj;
+        prob *= 1 / (1 + Math.exp(-(mu - threshold) / 25));
+      }
+    }
+
+    return Math.max(0, Math.min(1, prob));
   }
 
   /**
@@ -412,9 +525,19 @@ const ClinchSolver = (() => {
       const isLoseByLess =
         conditions.length === 1 && conditions[0].type === "lose_by_less";
 
+      const prob = computeClauseProb(
+        c,
+        targetId,
+        tMatchupId,
+        tOppId,
+        teamsById,
+        matchups
+      );
+
       return {
         conditions,
         involvedMatchupIds: Array.from(involvedMatchupIds),
+        prob,
         sortScore: [
           isPureWin ? 0 : isLoseByLess ? 1 : 2,
           conditions.length,
